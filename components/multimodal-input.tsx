@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner"
 import { useLocalStorage, useWindowSize } from "usehooks-ts"
 
+import { handleClipboardImagePaste } from "@/lib/clipboard-images"
 import { sanitizeUIMessages } from "@/lib/utils"
 
 import { ArrowUpIcon, PaperclipIcon, StopIcon } from "./icons"
@@ -191,11 +192,12 @@ function PureMultimodalInput({
     }
   }
 
-  const handleFileChange = useCallback(
-    async (event: ChangeEvent<HTMLInputElement>) => {
-      const files = Array.from(event.target.files || [])
+  const uploadFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return
 
-      setUploadQueue(files.map((file) => file.name))
+      const batchNames = files.map((file) => file.name)
+      setUploadQueue((currentQueue) => [...currentQueue, ...batchNames])
 
       try {
         const uploadPromises = files.map((file) => uploadFile(file))
@@ -211,10 +213,39 @@ function PureMultimodalInput({
       } catch (error) {
         console.error("Error uploading files!", error)
       } finally {
-        setUploadQueue([])
+        setUploadQueue((currentQueue) => {
+          const remaining = [...currentQueue]
+          for (const name of batchNames) {
+            const idx = remaining.indexOf(name)
+            if (idx !== -1) remaining.splice(idx, 1)
+          }
+          return remaining
+        })
       }
     },
     [setAttachments],
+  )
+
+  const handleFileChange = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files || [])
+      await uploadFiles(files)
+    },
+    [uploadFiles],
+  )
+
+  const handlePaste = useCallback(
+    (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      handleClipboardImagePaste({
+        clipboardData: event.clipboardData,
+        preventDefault: () => event.preventDefault(),
+        isLoading,
+        onImageFiles: (files) => {
+          void uploadFiles(files)
+        },
+      })
+    },
+    [isLoading, uploadFiles],
   )
 
   const handleKeyDown = useCallback(
@@ -394,6 +425,7 @@ function PureMultimodalInput({
         autoComplete="off"
         autoFocus
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
       />
 
       <div className="absolute bottom-0 p-2 w-fit flex flex-row justify-start">
