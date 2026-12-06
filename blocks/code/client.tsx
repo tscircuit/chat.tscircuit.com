@@ -1,5 +1,7 @@
-import { Block } from "@/components/create-block"
+import { TscircuitIframe } from "@/components/TscircuitIframe"
+import { BottomContentDrawer } from "@/components/bottom-content-drawer"
 import { CodeEditor } from "@/components/code-editor"
+import { Block } from "@/components/create-block"
 import {
   CopyIcon,
   LogsIcon,
@@ -9,14 +11,13 @@ import {
   UndoIcon,
 } from "@/components/icons"
 import { toast } from "sonner"
-import { TscircuitIframe } from "@/components/TscircuitIframe"
-import { BottomContentDrawer } from "@/components/bottom-content-drawer"
 // import { RunFrame } from '@tscircuit/runframe/runner';
 
 interface Metadata {
   // Instead of a list of console outputs, we now store the circuit code
   // to be rendered in the preview.
   circuitPreview?: string
+  pendingStreamedCode?: string
   timesRunWasPressed?: number
 }
 
@@ -29,11 +30,12 @@ export const codeBlock = new Block<"code", Metadata>({
       circuitPreview: "",
     })
   },
-  onStreamPart: ({ streamPart, setBlock }) => {
+  onStreamPart: ({ streamPart, setBlock, setMetadata }) => {
     if (streamPart.type === "code-delta") {
+      const nextCode = streamPart.content as string
       setBlock((draftBlock) => ({
         ...draftBlock,
-        content: streamPart.content as string,
+        content: nextCode,
         isVisible:
           draftBlock.status === "streaming" &&
           draftBlock.content.length > 300 &&
@@ -42,6 +44,23 @@ export const codeBlock = new Block<"code", Metadata>({
             : draftBlock.isVisible,
         status: "streaming",
       }))
+      setMetadata((metadata) => ({
+        ...metadata,
+        pendingStreamedCode: nextCode,
+      }))
+    }
+
+    if (streamPart.type === "finish") {
+      setMetadata((metadata) => {
+        if (!metadata?.circuitPreview || !metadata.pendingStreamedCode) {
+          return metadata
+        }
+        return {
+          ...metadata,
+          circuitPreview: metadata.pendingStreamedCode,
+          pendingStreamedCode: undefined,
+        }
+      })
     }
   },
   content: ({ metadata, setMetadata, ...props }) => {

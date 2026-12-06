@@ -1,4 +1,5 @@
 // https://docs.tscircuit.com/guides/running-tscircuit-inside-an-iframe
+import { isOwnRunFrameReadyMessage } from "@/lib/ai/block-stream"
 import { useEffect, useRef, useState } from "react"
 
 export interface TscircuitIframeProps {
@@ -8,18 +9,19 @@ export interface TscircuitIframeProps {
 
 export const TscircuitIframe = (runFrameProps: TscircuitIframeProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const latestPropsRef = useRef(runFrameProps)
+  latestPropsRef.current = runFrameProps
   const [isReady, setIsReady] = useState(false)
   const [iframeHeight, setIframeHeight] = useState(600) // Default height for SSR
 
-  console.log(runFrameProps)
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.runframe_type === "runframe_ready_to_receive") {
+      if (isOwnRunFrameReadyMessage(event, iframeRef.current?.contentWindow)) {
         setIsReady(true)
         iframeRef.current?.contentWindow?.postMessage(
           {
             runframe_type: "runframe_props_changed",
-            runframe_props: runFrameProps,
+            runframe_props: latestPropsRef.current,
           },
           "*",
         )
