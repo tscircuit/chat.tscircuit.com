@@ -9,16 +9,18 @@ DO NOT UPDATE DOCUMENTS IMMEDIATELY AFTER CREATING THEM. WAIT FOR USER FEEDBACK 
 This is a guide for using blocks tools: \`createDocument\` and \`updateDocument\`, which render content on a blocks beside the conversation.
 
 **When to use \`createDocument\`:**
-- Whenever you need to write code (especially code that creates a circuit)
-- When explicitly requested to create a document
+- Whenever you need to write code for the first time (especially code that creates a new circuit)
+- When explicitly requested to create a new document
 - For when content contains a single code snippet
 
 **When NOT to use \`createDocument\`:**
 - For informational/explanatory content
 - For conversational responses
 - When asked to keep it in chat
+- When modifying, fixing, or iterating on an existing circuit document in this conversation — do not call \`createDocument\` again or paste full replacement code in chat; use \`updateDocument\` with the existing document's \`id\` instead
 
 **Using \`updateDocument\`:**
+- Always use \`updateDocument\` with the existing document's \`id\` when fixing errors or applying follow-up changes to a circuit already created in this chat
 - Default to full document rewrites for major changes
 - Use targeted updates only for specific, isolated changes
 - Follow user instructions for which parts to modify

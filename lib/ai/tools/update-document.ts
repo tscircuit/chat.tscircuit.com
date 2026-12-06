@@ -1,8 +1,9 @@
+import { Session } from "@/app/(auth)/server-auth"
+import { buildUpdateDocumentStartDeltas } from "@/lib/ai/block-stream"
+import { documentHandlersByBlockKind } from "@/lib/blocks/server"
+import { getDocumentById, saveDocument } from "@/lib/db/queries"
 import { DataStreamWriter, tool } from "ai"
 import { z } from "zod"
-import { getDocumentById, saveDocument } from "@/lib/db/queries"
-import { documentHandlersByBlockKind } from "@/lib/blocks/server"
-import { Session } from "@/app/(auth)/server-auth"
 
 interface UpdateDocumentProps {
   session: Session
@@ -32,10 +33,13 @@ export const updateDocument = ({
         }
       }
 
-      dataStream.writeData({
-        type: "clear",
-        content: document.title,
-      })
+      for (const delta of buildUpdateDocumentStartDeltas({
+        id: document.id,
+        title: document.title,
+        kind: document.kind,
+      })) {
+        dataStream.writeData(delta)
+      }
 
       const documentHandler = documentHandlersByBlockKind.find(
         (documentHandlerByBlockKind) =>

@@ -1,10 +1,11 @@
 "use client"
 
+import { initialBlockData, useBlock } from "@/hooks/use-block"
+import { resolveStreamDeltaKinds } from "@/lib/ai/block-stream"
+import { Suggestion } from "@/lib/db/schema"
 import { useChat } from "ai/react"
 import { useEffect, useRef } from "react"
-import { blockDefinitions, BlockKind } from "./block"
-import { Suggestion } from "@/lib/db/schema"
-import { initialBlockData, useBlock } from "@/hooks/use-block"
+import { BlockKind, blockDefinitions } from "./block"
 
 export type DataStreamDelta = {
   type:
@@ -31,9 +32,12 @@ export function DataStreamHandler({ id }: { id: string }) {
 
     const newDeltas = dataStream.slice(lastProcessedIndex.current + 1)
     lastProcessedIndex.current = dataStream.length - 1
-    ;(newDeltas as DataStreamDelta[]).forEach((delta: DataStreamDelta) => {
+    for (const { delta, kind } of resolveStreamDeltaKinds(
+      block.kind,
+      newDeltas as DataStreamDelta[],
+    )) {
       const blockDefinition = blockDefinitions.find(
-        (blockDefinition) => blockDefinition.kind === block.kind,
+        (blockDefinition) => blockDefinition.kind === kind,
       )
 
       if (blockDefinition?.onStreamPart) {
@@ -88,7 +92,7 @@ export function DataStreamHandler({ id }: { id: string }) {
             return draftBlock
         }
       })
-    })
+    }
   }, [dataStream, setBlock, setMetadata, block])
 
   return null
