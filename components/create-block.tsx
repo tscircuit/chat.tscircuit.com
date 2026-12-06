@@ -1,8 +1,8 @@
 import { Suggestion } from "@/lib/db/schema"
 import { UseChatHelpers } from "ai/react"
 import { ComponentType, Dispatch, ReactNode, SetStateAction } from "react"
-import { DataStreamDelta } from "./data-stream-handler"
 import { UIBlock } from "./block"
+import { DataStreamDelta } from "./data-stream-handler"
 
 export type BlockActionContext<M = any> = {
   content: string
@@ -46,6 +46,9 @@ interface BlockContent<M = any> {
   isLoading: boolean
   metadata: M
   setMetadata: Dispatch<SetStateAction<M>>
+  appendMessage?: UseChatHelpers["append"]
+  isChatLoading?: boolean
+  isReadonly?: boolean
 }
 
 interface InitializeParameters<M = any> {
