@@ -7,6 +7,13 @@ import { toast } from "sonner"
 
 import { useAuthStore } from "@/app/(auth)/auth-store"
 import { TscircuitAuthButton } from "@/components/tscircuit-auth-button"
+import {
+  POST_LOGIN_REDIRECT_COOKIE,
+  clearPostLoginRedirectCookieString,
+  readCookieFromHeader,
+  resolvePostLoginRedirect,
+  stripSearchParamsPreservingRest,
+} from "@/lib/auth-redirect"
 
 export default function Page() {
   const router = useRouter()
@@ -22,8 +29,12 @@ export default function Page() {
     if (error) {
       toast.error("Authentication failed. Please try again.")
 
-      // Clean up the URL by removing the error parameter
-      const cleanUrl = window.location.pathname
+      // Clean up the URL by removing the error parameter while preserving ?next=
+      const cleanUrl = stripSearchParamsPreservingRest(
+        window.location.pathname,
+        window.location.search,
+        ["error"],
+      )
       window.history.replaceState({}, document.title, cleanUrl)
     }
 
@@ -31,10 +42,19 @@ export default function Page() {
     checkAndSetUserFromToken()
   }, [checkAndSetUserFromToken])
 
-  // Redirect to home if already authenticated
+  // Redirect to intended destination (or home) if already authenticated
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.push("/")
+      const urlParams = new URLSearchParams(window.location.search)
+      const nextPath = resolvePostLoginRedirect({
+        nextParam: urlParams.get("next"),
+        cookieValue: readCookieFromHeader(
+          document.cookie,
+          POST_LOGIN_REDIRECT_COOKIE,
+        ),
+      })
+      document.cookie = clearPostLoginRedirectCookieString()
+      router.push(nextPath)
     }
   }, [isLoading, isAuthenticated, router])
 

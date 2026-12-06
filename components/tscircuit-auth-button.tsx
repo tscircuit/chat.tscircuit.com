@@ -1,9 +1,13 @@
 "use client"
 
-import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useTscircuitRegistryUrl } from "@/hooks/use-tscircuit-registry-url"
+import {
+  buildPostLoginRedirectCookieString,
+  sanitizeNextPath,
+} from "@/lib/auth-redirect"
 import Image from "next/image"
+import { useState } from "react"
 
 const getNextUrl = () => {
   if (typeof window === "undefined") return ""
@@ -18,6 +22,12 @@ export function TscircuitAuthButton() {
     setIsLoading(true)
 
     try {
+      const params = new URLSearchParams(window.location.search)
+      const nextParam = sanitizeNextPath(params.get("next"))
+      if (nextParam !== "/") {
+        document.cookie = buildPostLoginRedirectCookieString(nextParam)
+      }
+
       const callbackUrl = getNextUrl()
       const authUrl = `${apiUrl}/internal/oauth/github/authorize?next=${encodeURIComponent(callbackUrl)}`
       window.location.href = authUrl

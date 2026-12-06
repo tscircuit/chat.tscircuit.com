@@ -1,7 +1,36 @@
+import type { SessionData } from "@/app/(auth)/auth-store"
+import {
+  POST_LOGIN_REDIRECT_COOKIE,
+  POST_LOGIN_REDIRECT_MAX_AGE_SECONDS,
+  buildLoginRedirectUrl,
+  getRequestedNextPath,
+} from "@/lib/auth-redirect"
+import * as jose from "jose"
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
-import * as jose from "jose"
-import type { SessionData } from "@/app/(auth)/auth-store"
+
+function createLoginRedirectResponse(
+  request: NextRequest,
+  clearSessionCookie = false,
+) {
+  const response = NextResponse.redirect(buildLoginRedirectUrl(request.nextUrl))
+  const nextPath = getRequestedNextPath(request.nextUrl)
+  if (nextPath) {
+    response.cookies.set({
+      name: POST_LOGIN_REDIRECT_COOKIE,
+      value: encodeURIComponent(nextPath),
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: POST_LOGIN_REDIRECT_MAX_AGE_SECONDS,
+      path: "/",
+    })
+  }
+  if (clearSessionCookie) {
+    response.cookies.delete("session_token")
+  }
+  return response
+}
 
 // This middleware runs on every request
 export function middleware(request: NextRequest) {
@@ -79,7 +108,7 @@ export function middleware(request: NextRequest) {
 
   // For non-API routes, redirect to login if no valid token
   if (!sessionToken) {
-    return NextResponse.redirect(new URL("/login", request.url))
+    return createLoginRedirectResponse(request)
   }
 
   try {
@@ -88,9 +117,7 @@ export function middleware(request: NextRequest) {
     // Check if token is expired
     if (decoded.exp * 1000 < Date.now()) {
       // Token expired, redirect to login
-      const response = NextResponse.redirect(new URL("/login", request.url))
-      response.cookies.delete("session_token")
-      return response
+      return createLoginRedirectResponse(request, true)
     }
 
     // Valid token, let the request proceed
@@ -98,9 +125,7 @@ export function middleware(request: NextRequest) {
   } catch (error) {
     // Invalid token, redirect to login
     console.error("Invalid session token:", error)
-    const response = NextResponse.redirect(new URL("/login", request.url))
-    response.cookies.delete("session_token")
-    return response
+    return createLoginRedirectResponse(request, true)
   }
 }
 
