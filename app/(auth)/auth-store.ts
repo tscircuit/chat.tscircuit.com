@@ -1,5 +1,6 @@
-import { create } from "zustand"
+import { stripSearchParamsPreservingRest } from "@/lib/auth-redirect"
 import * as jose from "jose"
+import { create } from "zustand"
 
 export interface AuthUser {
   id: string
@@ -66,8 +67,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const sessionToken = urlParams.get("session_token")
 
       if (sessionToken) {
-        // Clean URL by removing token
-        const cleanUrl = window.location.pathname
+        // Clean URL by removing session_token while preserving other params (e.g. chat_msg, next)
+        const cleanUrl = stripSearchParamsPreservingRest(
+          window.location.pathname,
+          window.location.search,
+          ["session_token"],
+        )
         window.history.replaceState({}, document.title, cleanUrl)
 
         // Decode and validate token

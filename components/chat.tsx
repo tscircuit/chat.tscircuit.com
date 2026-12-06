@@ -2,29 +2,33 @@
 
 import type { Attachment, Message } from "ai"
 import { useChat } from "ai/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
 
 import { ChatHeader } from "@/components/chat-header"
 import type { Vote } from "@/lib/db/schema"
 import { fetcher, generateUUID } from "@/lib/utils"
 
-import { Block } from "./block"
-import { MultimodalInput } from "./multimodal-input"
-import { Messages } from "./messages"
-import type { VisibilityType } from "./visibility-selector"
 import { useBlockSelector } from "@/hooks/use-block"
 import { toast } from "sonner"
+import { Block } from "./block"
+import { Messages } from "./messages"
+import { MultimodalInput } from "./multimodal-input"
+import type { VisibilityType } from "./visibility-selector"
+
+const dispatchedInitialChatIds = new Set<string>()
 
 export function Chat({
   id,
   initialMessages,
+  initialChatMessage,
   selectedChatModel,
   selectedVisibilityType,
   isReadonly,
 }: {
   id: string
   initialMessages: Array<Message>
+  initialChatMessage?: string
   selectedChatModel: string
   selectedVisibilityType: VisibilityType
   isReadonly: boolean
@@ -66,6 +70,24 @@ export function Chat({
 
   const [attachments, setAttachments] = useState<Array<Attachment>>([])
   const isBlockVisible = useBlockSelector((state) => state.isVisible)
+
+  useEffect(() => {
+    if (
+      !initialChatMessage ||
+      isReadonly ||
+      initialMessages.length > 0 ||
+      dispatchedInitialChatIds.has(id)
+    ) {
+      return
+    }
+
+    dispatchedInitialChatIds.add(id)
+    window.history.replaceState({}, "", `/chat/${id}`)
+    append({
+      role: "user",
+      content: initialChatMessage,
+    })
+  }, [append, id, initialChatMessage, initialMessages.length, isReadonly])
 
   return (
     <>
