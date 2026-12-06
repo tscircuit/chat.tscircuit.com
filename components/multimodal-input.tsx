@@ -4,29 +4,30 @@ import type { Attachment, ChatRequestOptions, CreateMessage, Message } from "ai"
 import cx from "classnames"
 import type React from "react"
 import {
-  useRef,
-  useEffect,
-  useState,
-  useCallback,
+  type ChangeEvent,
   type Dispatch,
   type SetStateAction,
-  type ChangeEvent,
   memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
 } from "react"
 import { toast } from "sonner"
 import { useLocalStorage, useWindowSize } from "usehooks-ts"
 
 import { sanitizeUIMessages } from "@/lib/utils"
 
+import { IMAGE_FILE_ACCEPT } from "@/lib/ai/image-attachments"
+import { loadTscircuitPackageAsAttachment } from "@/lib/tscircuit/load-tscircuit-package-as-attachement"
+import equal from "fast-deep-equal"
+import { CheckCheckIcon, Loader2 } from "lucide-react"
 import { ArrowUpIcon, PaperclipIcon, StopIcon } from "./icons"
 import { PreviewAttachment } from "./preview-attachment"
+import { SuggestedActions } from "./suggested-actions"
+import TscircuitPackageSelector from "./tscircuit-package-selector"
 import { Button } from "./ui/button"
 import { Textarea } from "./ui/textarea"
-import { SuggestedActions } from "./suggested-actions"
-import equal from "fast-deep-equal"
-import TscircuitPackageSelector from "./tscircuit-package-selector"
-import { loadTscircuitPackageAsAttachment } from "@/lib/tscircuit/load-tscircuit-package-as-attachement"
-import { CheckCheckIcon, Loader2 } from "lucide-react"
 
 function PureMultimodalInput({
   chatId,
@@ -212,6 +213,7 @@ function PureMultimodalInput({
         console.error("Error uploading files!", error)
       } finally {
         setUploadQueue([])
+        event.target.value = ""
       }
     },
     [setAttachments],
@@ -262,7 +264,7 @@ function PureMultimodalInput({
         const cursorPos = textareaRef.current.selectionStart || 0
         const textBefore = input.slice(0, cursorPos)
         const textAfter = input.slice(cursorPos)
-        const newText = textBefore + `@${packageName}` + textAfter
+        const newText = `${textBefore}@${packageName}${textAfter}`
 
         setInput(newText)
 
@@ -315,6 +317,7 @@ function PureMultimodalInput({
 
       <input
         type="file"
+        accept={IMAGE_FILE_ACCEPT}
         className="fixed -top-4 -left-4 size-0.5 opacity-0 pointer-events-none"
         ref={fileInputRef}
         multiple
@@ -338,30 +341,33 @@ function PureMultimodalInput({
                     </span>
                   </div>
                 )}
-                {/* Remove button for packages */}
-                {attachment.contentType === "text/plain" && (
-                  <button
-                    onClick={() => {
-                      // Remove from attachments
-                      setAttachments((currentAttachments) =>
-                        currentAttachments.filter(
-                          (a) => a.url !== attachment.url,
-                        ),
+                {/* Remove button for attachments */}
+                <button
+                  type="button"
+                  aria-label="Remove attachment"
+                  onClick={() => {
+                    // Remove from attachments
+                    setAttachments((currentAttachments) =>
+                      currentAttachments.filter(
+                        (a) => a.url !== attachment.url,
+                      ),
+                    )
+                    // Remove @packagename from input text for package attachments
+                    if (
+                      attachment.contentType === "text/plain" &&
+                      attachment.name
+                    ) {
+                      const newInput = input.replace(
+                        new RegExp(`@${attachment.name}`, "g"),
+                        "",
                       )
-                      // Remove @packagename from input text
-                      if (attachment.name) {
-                        const newInput = input.replace(
-                          new RegExp(`@${attachment.name}`, "g"),
-                          "",
-                        )
-                        setInput(newInput)
-                      }
-                    }}
-                    className="absolute -top-2 -right-2 w-5 h-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/80"
-                  >
-                    <span className="text-xs">×</span>
-                  </button>
-                )}
+                      setInput(newInput)
+                    }
+                  }}
+                  className="absolute -top-2 -right-2 w-5 h-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/80"
+                >
+                  <span className="text-xs">×</span>
+                </button>
               </div>
             )
           })}
@@ -408,6 +414,7 @@ function PureMultimodalInput({
             input={input}
             submitForm={submitForm}
             uploadQueue={uploadQueue}
+            hasAttachments={attachments.length > 0}
           />
         )}
       </div>
@@ -488,10 +495,12 @@ function PureSendButton({
   submitForm,
   input,
   uploadQueue,
+  hasAttachments,
 }: {
   submitForm: () => void
   input: string
   uploadQueue: Array<string>
+  hasAttachments: boolean
 }) {
   return (
     <Button
@@ -500,7 +509,9 @@ function PureSendButton({
         event.preventDefault()
         submitForm()
       }}
-      disabled={input.length === 0 || uploadQueue.length > 0}
+      disabled={
+        (input.trim().length === 0 && !hasAttachments) || uploadQueue.length > 0
+      }
     >
       <ArrowUpIcon size={14} />
     </Button>
@@ -511,5 +522,6 @@ const SendButton = memo(PureSendButton, (prevProps, nextProps) => {
   if (prevProps.uploadQueue.length !== nextProps.uploadQueue.length)
     return false
   if (prevProps.input !== nextProps.input) return false
+  if (prevProps.hasAttachments !== nextProps.hasAttachments) return false
   return true
 })

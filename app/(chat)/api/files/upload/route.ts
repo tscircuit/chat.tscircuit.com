@@ -1,21 +1,8 @@
 import { put } from "@vercel/blob"
 import { NextResponse } from "next/server"
-import { z } from "zod"
 
 import { getSession } from "@/app/(auth)/server-auth"
-
-// Use Blob instead of File since File is not available in Node.js environment
-const FileSchema = z.object({
-  file: z
-    .instanceof(Blob)
-    .refine((file) => file.size <= 5 * 1024 * 1024, {
-      message: "File size should be less than 5MB",
-    })
-    // Update the file type based on the kind of files you want to accept
-    .refine((file) => ["image/jpeg", "image/png"].includes(file.type), {
-      message: "File type should be JPEG or PNG",
-    }),
-})
+import { validateImageFile } from "@/lib/ai/image-attachments"
 
 export async function POST(request: Request) {
   const session = await getSession()
@@ -30,32 +17,34 @@ export async function POST(request: Request) {
 
   try {
     const formData = await request.formData()
-    const file = formData.get("file") as Blob
+    const file = formData.get("file")
 
-    if (!file) {
+    if (!(file instanceof Blob)) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 })
     }
 
-    const validatedFile = FileSchema.safeParse({ file })
+    const validation = validateImageFile(file)
 
-    if (!validatedFile.success) {
-      const errorMessage = validatedFile.error.errors
-        .map((error) => error.message)
-        .join(", ")
-
-      return NextResponse.json({ error: errorMessage }, { status: 400 })
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.error }, { status: 400 })
     }
 
-    // Get filename from formData since Blob doesn't have name property
-    const filename = (formData.get("file") as File).name
+    const extension = file.type.split("/")[1] || "png"
+    const filename =
+      ("name" in file && typeof file.name === "string" && file.name.trim()) ||
+      `image.${extension}`
     const fileBuffer = await file.arrayBuffer()
 
     try {
       const data = await put(`${filename}`, fileBuffer, {
         access: "public",
+        contentType: file.type,
       })
 
-      return NextResponse.json(data)
+      return NextResponse.json({
+        ...data,
+        contentType: data.contentType || file.type,
+      })
     } catch (error) {
       return NextResponse.json({ error: "Upload failed" }, { status: 500 })
     }
