@@ -1,5 +1,7 @@
-import { Block } from "@/components/create-block"
+import { TscircuitIframe } from "@/components/TscircuitIframe"
+import { BottomContentDrawer } from "@/components/bottom-content-drawer"
 import { CodeEditor } from "@/components/code-editor"
+import { Block } from "@/components/create-block"
 import {
   CopyIcon,
   LogsIcon,
@@ -8,9 +10,8 @@ import {
   RedoIcon,
   UndoIcon,
 } from "@/components/icons"
+import { buildFixWithAiPrompt } from "@/lib/runframe-error-events"
 import { toast } from "sonner"
-import { TscircuitIframe } from "@/components/TscircuitIframe"
-import { BottomContentDrawer } from "@/components/bottom-content-drawer"
 // import { RunFrame } from '@tscircuit/runframe/runner';
 
 interface Metadata {
@@ -44,7 +45,14 @@ export const codeBlock = new Block<"code", Metadata>({
       }))
     }
   },
-  content: ({ metadata, setMetadata, ...props }) => {
+  content: ({
+    metadata,
+    setMetadata,
+    appendMessage,
+    isChatLoading,
+    isReadonly,
+    ...props
+  }) => {
     return (
       <div className="relative">
         <div className="px-1">
@@ -62,6 +70,17 @@ export const codeBlock = new Block<"code", Metadata>({
                 "entrypoint.tsx": `import Board from "./board.tsx"\ncircuit.add(<Board />)`,
               }}
               entrypoint="entrypoint.tsx"
+              isFixingWithAi={Boolean(isChatLoading)}
+              onFixWithAi={
+                !isReadonly && appendMessage
+                  ? (errorMessage) => {
+                      appendMessage({
+                        role: "user",
+                        content: buildFixWithAiPrompt(errorMessage),
+                      })
+                    }
+                  : undefined
+              }
             />
           </BottomContentDrawer>
         )}

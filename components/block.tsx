@@ -1,32 +1,32 @@
+import { codeBlock } from "@/blocks/code/client"
+import { imageBlock } from "@/blocks/image/client"
+import { sheetBlock } from "@/blocks/sheet/client"
+import { textBlock } from "@/blocks/text/client"
+import { useBlock } from "@/hooks/use-block"
+import type { Document, Vote } from "@/lib/db/schema"
+import { fetcher } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import type { Attachment, ChatRequestOptions, CreateMessage, Message } from "ai"
 import { formatDistance } from "date-fns"
+import equal from "fast-deep-equal"
 import { AnimatePresence, motion } from "framer-motion"
 import {
   type Dispatch,
-  memo,
   type SetStateAction,
+  memo,
   useCallback,
   useEffect,
   useState,
 } from "react"
 import useSWR, { useSWRConfig } from "swr"
 import { useDebounceCallback, useWindowSize } from "usehooks-ts"
-import type { Document, Vote } from "@/lib/db/schema"
-import { fetcher } from "@/lib/utils"
-import { MultimodalInput } from "./multimodal-input"
-import { Toolbar } from "./toolbar"
-import { VersionFooter } from "./version-footer"
 import { BlockActions } from "./block-actions"
 import { BlockCloseButton } from "./block-close-button"
 import { BlockMessages } from "./block-messages"
+import { MultimodalInput } from "./multimodal-input"
+import { Toolbar } from "./toolbar"
 import { useSidebar } from "./ui/sidebar"
-import { useBlock } from "@/hooks/use-block"
-import { imageBlock } from "@/blocks/image/client"
-import { codeBlock } from "@/blocks/code/client"
-import { sheetBlock } from "@/blocks/sheet/client"
-import { textBlock } from "@/blocks/text/client"
-import equal from "fast-deep-equal"
-import { cn } from "@/lib/utils"
+import { VersionFooter } from "./version-footer"
 
 export const blockDefinitions = [textBlock, codeBlock, imageBlock, sheetBlock]
 export type BlockKind = (typeof blockDefinitions)[number]["kind"]
@@ -481,6 +481,9 @@ function PureBlock({
                 isLoading={isDocumentsFetching && !block.content}
                 metadata={metadata}
                 setMetadata={setMetadata}
+                appendMessage={append}
+                isChatLoading={isLoading}
+                isReadonly={isReadonly}
               />
 
               <AnimatePresence>
